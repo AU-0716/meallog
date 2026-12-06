@@ -50,11 +50,17 @@
         <div class="tgoal">目標 100 g 以上</div>
       </div>
     </div>
+    <div class="macros">
+      <span>脂質 <b class="f" id="dayF">0</b>g</span>
+      <span>炭水化物 <b class="c" id="dayC">0</b>g</span>
+    </div>
   </header>
 
   <!-- 記録タブ -->
   <section class="page on" id="pg-log">
-    <div id="slots"></div>
+    <h2>1日分のセット</h2>
+    <div class="chips" id="daySets"></div>
+    <div id="slots" style="margin-top:14px"></div>
 
     <h2>体重・体脂肪率</h2>
     <div class="bodyrow">
@@ -81,9 +87,13 @@
       <div class="st" id="wRange">—</div>
       <div class="sgrid">
         <div class="sitem k"><div class="sl">合計カロリー</div><div class="sv" id="wK">0<small>kcal</small></div></div>
-        <div class="sitem p"><div class="sl">合計タンパク質</div><div class="sv" id="wP">0<small>g</small></div></div>
         <div class="sitem k"><div class="sl">1日平均</div><div class="sv" id="wKa">0<small>kcal</small></div></div>
+        <div class="sitem p"><div class="sl">合計タンパク質</div><div class="sv" id="wP">0<small>g</small></div></div>
         <div class="sitem p"><div class="sl">1日平均</div><div class="sv" id="wPa">0<small>g</small></div></div>
+        <div class="sitem f"><div class="sl">合計脂質</div><div class="sv" id="wF">0<small>g</small></div></div>
+        <div class="sitem f"><div class="sl">1日平均</div><div class="sv" id="wFa">0<small>g</small></div></div>
+        <div class="sitem c"><div class="sl">合計炭水化物</div><div class="sv" id="wC">0<small>g</small></div></div>
+        <div class="sitem c"><div class="sl">1日平均</div><div class="sv" id="wCa">0<small>g</small></div></div>
       </div>
       <p class="note" id="wDays">記録 0 日</p>
     </div>
@@ -93,9 +103,13 @@
       <div class="st" id="mRange">—</div>
       <div class="sgrid">
         <div class="sitem k"><div class="sl">合計カロリー</div><div class="sv" id="mK">0<small>kcal</small></div></div>
-        <div class="sitem p"><div class="sl">合計タンパク質</div><div class="sv" id="mP">0<small>g</small></div></div>
         <div class="sitem k"><div class="sl">1日平均</div><div class="sv" id="mKa">0<small>kcal</small></div></div>
+        <div class="sitem p"><div class="sl">合計タンパク質</div><div class="sv" id="mP">0<small>g</small></div></div>
         <div class="sitem p"><div class="sl">1日平均</div><div class="sv" id="mPa">0<small>g</small></div></div>
+        <div class="sitem f"><div class="sl">合計脂質</div><div class="sv" id="mF">0<small>g</small></div></div>
+        <div class="sitem f"><div class="sl">1日平均</div><div class="sv" id="mFa">0<small>g</small></div></div>
+        <div class="sitem c"><div class="sl">合計炭水化物</div><div class="sv" id="mC">0<small>g</small></div></div>
+        <div class="sitem c"><div class="sl">1日平均</div><div class="sv" id="mCa">0<small>g</small></div></div>
       </div>
       <p class="note" id="mDays">記録 0 日</p>
     </div>
@@ -114,7 +128,7 @@
     <h2>最近の記録</h2>
     <div class="sum scroll">
       <table>
-        <thead><tr><th>日付</th><th>kcal</th><th>P(g)</th><th>体重</th><th>体脂肪</th><th>筋肉</th></tr></thead>
+        <thead><tr><th>日付</th><th>kcal</th><th>P(g)</th><th>F(g)</th><th>C(g)</th><th>体重</th><th>体脂肪</th><th>筋肉</th></tr></thead>
         <tbody id="hist"></tbody>
       </table>
     </div>
@@ -143,6 +157,10 @@
       <div class="fr">
         <input type="number" id="cK" placeholder="kcal" inputmode="decimal">
         <input type="number" id="cP" placeholder="タンパク質 g" inputmode="decimal">
+      </div>
+      <div class="fr">
+        <input type="number" id="cF" placeholder="脂質 g" inputmode="decimal">
+        <input type="number" id="cC" placeholder="炭水化物 g" inputmode="decimal">
       </div>
       <label class="opt"><input type="checkbox" id="cSave">よく食べるものに登録する</label>
       <button class="btn" id="cAdd">追加</button>
