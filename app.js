@@ -6,12 +6,12 @@ const LS_DATA = 'mealLog.data.v2';
 const LS_LOCAL = 'mealLog.localOnly';
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.5/';
 
-const state = { days: {}, custom: [] };
+const state = { days: {}, custom: [], mysets: [] };
 let cur = keyOf(new Date());
 let fb = null;            // Firebase（Firestore）への参照
-let unsubDays = null, unsubCustom = null;
+let unsubDays = null, unsubCustom = null, unsubMysets = null;
 const pendingDays = new Set();
-let pendingCustom = false;
+let pendingCustom = false, pendingMysets = false;
 const uploading = new Map();     // アップロード中のプレースホルダ
 const photoCache = new Map();    // 写真ID -> dataURL
 const photoLoading = new Set();  // 取得中の日付
@@ -70,6 +70,7 @@ function loadLocal() {
     const o = JSON.parse(raw);
     if (o.days) state.days = o.days;
     if (o.custom) state.custom = o.custom;
+    if (o.mysets) state.mysets = o.mysets;
   } catch (e) { /* 壊れていたら無視 */ }
 }
 async function saveDay(k) {
@@ -94,6 +95,14 @@ async function saveCustom() {
     await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'custom'), { list: state.custom });
     pendingCustom = false;
   } catch (e) { pendingCustom = true; }
+}
+async function saveMysets() {
+  saveLocal();
+  if (!fb) { pendingMysets = true; return; }
+  try {
+    await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'mysets'), { list: state.mysets });
+    pendingMysets = false;
+  } catch (e) { pendingMysets = true; toast('セットを保存できませんでした'); }
 }
 let noteTimer = null;
 function saveDayDebounced(k) {
@@ -228,6 +237,60 @@ function addDaySet(ds) {
   saveDay(cur); render(); toast(ds.name + ' を追加');
 }
 
+/* ---------- 記憶したセット（マイセット） ---------- */
+function mysetTotals(ms) {
+  let k = 0, p = 0, f = 0, c = 0;
+  ms.items.forEach(it => { k += (+it.k || 0); p += (+it.p || 0); f += (+it.f || 0); c += (+it.c || 0); });
+  return { k, p, f, c };
+}
+// いま入っているその区分の内容を、名前を付けて記憶する
+function saveSlotAsMyset(slot) {
+  const d = state.days[cur];
+  const items = (d && d.items ? d.items : []).filter(it => it.slot === slot.id);
+  if (!items.length) { toast(slot.name + 'に記録がありません'); return; }
+  const name = (prompt(slot.name + 'のセット名を入力してください', '') || '').trim();
+  if (!name) return;
+  const body = items.map(it => ({
+    n: itemName(it),
+    k: +it.k || 0, p: +it.p || 0, f: +it.f || 0, c: +it.c || 0
+  }));
+  const exist = state.mysets.find(m => m.slot === slot.id && m.name === name);
+  if (exist) {
+    if (!confirm(`「${name}」はすでにあります。上書きしますか？`)) return;
+    exist.items = body;
+  } else {
+    state.mysets.push({ id: uid(), slot: slot.id, name, items: body });
+  }
+  saveMysets(); renderSlots(); toast(`「${name}」を記憶しました`);
+}
+function addMyset(ms) {
+  const d = day(cur);
+  ms.items.forEach(x => {
+    d.items.push({
+      id: uid(), slot: ms.slot, n: x.n, q: 1,
+      bk: +x.k || 0, bp: +x.p || 0, bf: +x.f || 0, bc: +x.c || 0,
+      k: +x.k || 0, p: +x.p || 0, f: +x.f || 0, c: +x.c || 0
+    });
+  });
+  saveDay(cur); render(); toast(ms.name + ' を追加');
+}
+function deleteMyset(ms) {
+  if (!confirm(`記憶した「${ms.name}」を削除しますか？`)) return;
+  state.mysets = state.mysets.filter(m => m.id !== ms.id);
+  saveMysets(); renderSlots(); toast('削除しました');
+}
+// 長押し（スマホ）と右クリック（PC）で削除
+function onLongPress(el, fn) {
+  let t = null;
+  const start = () => { clearTimeout(t); t = setTimeout(fn, 650); };
+  const stop = () => clearTimeout(t);
+  el.addEventListener('touchstart', start, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(e => el.addEventListener(e, stop));
+  el.addEventListener('mousedown', start);
+  ['mouseup', 'mouseleave'].forEach(e => el.addEventListener(e, stop));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); stop(); fn(); });
+}
+
 function renderSlots() {
   const host = $('slots');
   host.innerHTML = '';
@@ -310,8 +373,18 @@ function renderSlots() {
     if (slot.id === 'dinner') {
       DINNERS.forEach(s => act.appendChild(chip(s.name, sumOf(s.items), 'key', () => addMany(s.items, slot.id, s.name))));
     }
+    state.mysets.filter(ms => ms.slot === slot.id).forEach(ms => {
+      const t = mysetTotals(ms);
+      const b = chip('★ ' + ms.name,
+        `${Math.round(t.k)}kcal P${r1(t.p)} F${r1(t.f)} C${r1(t.c)}`,
+        'key', () => addMyset(ms));
+      b.title = '長押しで削除';
+      onLongPress(b, () => deleteMyset(ms));
+      act.appendChild(b);
+    });
     act.appendChild(chip('＋ 追加', '', 'add', () => openSheet(slot)));
     act.appendChild(chip('📷 写真', '', 'add', () => pickPhoto(slot.id)));
+    act.appendChild(chip('★ 記憶', '', 'add', () => saveSlotAsMyset(slot)));
     card.appendChild(act);
 
     host.appendChild(card);
@@ -847,6 +920,7 @@ async function initFirebase() {
       fb = null;
       if (unsubDays) { unsubDays(); unsubDays = null; }
       if (unsubCustom) { unsubCustom(); unsubCustom = null; }
+      if (unsubMysets) { unsubMysets(); unsubMysets = null; }
       if (localStorage.getItem(LS_LOCAL) === '1') {
         $('login').hidden = true;
         $('syncNote').textContent = 'この端末だけに保存しています。';
@@ -873,6 +947,7 @@ async function initFirebase() {
 function flushPending() {
   [...pendingDays].forEach(k => saveDay(k));
   if (pendingCustom) saveCustom();
+  if (pendingMysets) saveMysets();
 }
 function startSync() {
   const daysCol = fb.collection(fb.db, 'users', fb.uid, 'days');
@@ -896,6 +971,11 @@ function startSync() {
   unsubCustom = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'custom'), docSnap => {
     const v = docSnap.data();
     if (v && Array.isArray(v.list)) { state.custom = v.list; saveLocal(); }
+  }, () => {});
+
+  unsubMysets = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'mysets'), docSnap => {
+    const v = docSnap.data();
+    if (v && Array.isArray(v.list)) { state.mysets = v.list; saveLocal(); renderSlots(); }
   }, () => {});
 }
 
