@@ -583,8 +583,101 @@ function renderSummary() {
   const mt = trainCount(ms, me);
   $('mDays').textContent = `記録 ${m.n} 日 ／ トレーニング ${mt.days} 日（上半身 ${mt.up}・下半身 ${mt.low}）`;
 
+  renderCalendar();
+  renderMonthly();
   renderHistory();
   renderChart();
+}
+
+/* ---------- カレンダー ---------- */
+function renderCalendar() {
+  const grid = $('calGrid');
+  if (!grid) return;
+  const base = parseKey(cur);
+  const y = base.getFullYear(), mo = base.getMonth() + 1;
+  $('calTitle').textContent = `${y}年${mo}月`;
+
+  const lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7;   // 月曜はじまり
+  const last = new Date(y, mo, 0).getDate();
+  grid.innerHTML = '';
+  for (let i = 0; i < lead; i++) {
+    const e = document.createElement('div'); e.className = 'cal empty'; grid.appendChild(e);
+  }
+
+  let sk = 0, sp = 0, sn = 0;
+  for (let dn = 1; dn <= last; dn++) {
+    const key = `${y}-${pad(mo)}-${pad(dn)}`;
+    const d = state.days[key];
+    const has = !!(d && d.items && d.items.length);
+    const t = totals(d);
+    if (has) { sk += t.k; sp += t.p; sn++; }
+
+    const wd = new Date(y, mo - 1, dn).getDay();
+    const cell = document.createElement('div');
+    cell.className = 'cal' + (has ? '' : ' none') +
+      (key === todayKey() ? ' today' : '') +
+      (wd === 6 ? ' sat' : wd === 0 ? ' sun' : '');
+    cell.innerHTML = `<div class="cd">${dn}</div>` +
+      (has ? `<div class="ck">${Math.round(t.k)}</div><div class="cp">P${Math.round(t.p)}</div>` : '');
+    cell.addEventListener('click', () => { cur = key; render(); showPage('log'); window.scrollTo(0, 0); });
+    grid.appendChild(cell);
+  }
+
+  $('calNote').textContent = sn
+    ? `記録 ${sn} 日 ／ 1日平均 ${Math.round(sk / sn)}kcal・P${Math.round(sp / sn)} ／ 月合計 ${Math.round(sk)}kcal・P${Math.round(sp)}`
+    : 'この月の記録はまだありません。';
+}
+// 月を動かす（同じ日付を保ち、無ければ月末に寄せる）
+function shiftMonth(diff) {
+  const d = parseKey(cur);
+  const dn = d.getDate();
+  const t = new Date(d.getFullYear(), d.getMonth() + diff, 1);
+  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  t.setDate(Math.min(dn, last));
+  cur = keyOf(t);
+  render();
+}
+
+/* ---------- 月別の集計 ---------- */
+function renderMonthly() {
+  const tb = $('monthly');
+  if (!tb) return;
+  tb.innerHTML = '';
+  const months = {};
+  recordedKeys().forEach(k => {
+    const ym = k.slice(0, 7);
+    const m = months[ym] || (months[ym] = { k: 0, p: 0, f: 0, c: 0, n: 0, w: 0, wn: 0, tr: 0 });
+    const d = state.days[k];
+    if (d.items && d.items.length) { const t = totals(d); m.k += t.k; m.p += t.p; m.f += t.f; m.c += t.c; m.n++; }
+    if (d.weight != null) { m.w += +d.weight; m.wn++; }
+    if (d.training && (d.training.upper || d.training.lower)) m.tr++;
+  });
+  const keys = Object.keys(months).sort().reverse();
+  if (!keys.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted)">記録がありません</td></tr>';
+    return;
+  }
+  keys.forEach(ym => {
+    const m = months[ym];
+    const av = v => (m.n ? Math.round(v / m.n) : 0);
+    const [yy, mm] = ym.split('-');
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td>${+yy}年${+mm}月</td>` +
+      `<td>${m.n}</td>` +
+      `<td class="k">${av(m.k)}</td>` +
+      `<td class="p">${av(m.p)}</td>` +
+      `<td class="f">${av(m.f)}</td>` +
+      `<td class="c">${av(m.c)}</td>` +
+      `<td>${m.wn ? r1(m.w / m.wn) : '—'}</td>` +
+      `<td>${m.tr}</td>`;
+    tr.addEventListener('click', () => {
+      const last = new Date(+yy, +mm, 0).getDate();
+      cur = `${ym}-${pad(Math.min(parseKey(cur).getDate(), last))}`;
+      render(); window.scrollTo(0, 0);
+    });
+    tb.appendChild(tr);
+  });
 }
 
 function renderHistory() {
@@ -982,6 +1075,8 @@ function startSync() {
 /* ========== イベント ========== */
 $('prev').addEventListener('click', () => { const d = parseKey(cur); d.setDate(d.getDate() - 1); cur = keyOf(d); render(); });
 $('next').addEventListener('click', () => { const d = parseKey(cur); d.setDate(d.getDate() + 1); cur = keyOf(d); render(); });
+$('calPrev').addEventListener('click', () => shiftMonth(-1));
+$('calNext').addEventListener('click', () => shiftMonth(1));
 $('dpick').addEventListener('change', e => { if (e.target.value) { cur = e.target.value; render(); } });
 
 $('sheetSearch').addEventListener('input', e => renderSheetList(e.target.value));

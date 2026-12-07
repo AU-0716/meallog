@@ -82,6 +82,18 @@
 
   <!-- 集計タブ -->
   <section class="page" id="pg-sum">
+    <h2>カレンダー</h2>
+    <div class="sum">
+      <div class="calhead">
+        <button class="nav" id="calPrev" aria-label="前の月">‹</button>
+        <div class="caltitle" id="calTitle">—</div>
+        <button class="nav" id="calNext" aria-label="次の月">›</button>
+      </div>
+      <div class="calwd"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span><span class="sun">日</span></div>
+      <div class="calgrid" id="calGrid"></div>
+      <p class="note" id="calNote"></p>
+    </div>
+
     <h2>今週（月〜日）</h2>
     <div class="sum">
       <div class="st" id="wRange">—</div>
@@ -112,6 +124,15 @@
         <div class="sitem c"><div class="sl">1日平均</div><div class="sv" id="mCa">0<small>g</small></div></div>
       </div>
       <p class="note" id="mDays">記録 0 日</p>
+    </div>
+
+    <h2>月別の集計</h2>
+    <div class="sum scroll">
+      <table>
+        <thead><tr><th>月</th><th>日数</th><th>kcal</th><th>P(g)</th><th>F(g)</th><th>C(g)</th><th>体重</th><th>トレ</th></tr></thead>
+        <tbody id="monthly"></tbody>
+      </table>
+      <p class="note">kcal・P・F・C・体重は1日平均です。行をタップするとその月に移動します。</p>
     </div>
 
     <h2>体重の推移</h2>
