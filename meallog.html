@@ -135,6 +135,19 @@
       <p class="note">kcal・P・F・C・体重は1日平均です。行をタップするとその月に移動します。</p>
     </div>
 
+    <h2>表示する期間</h2>
+    <div class="sum">
+      <div class="chips" id="periodBtns"></div>
+      <div id="rangeRow" hidden>
+        <div class="prange">
+          <input type="month" id="pFrom" aria-label="開始月">
+          <span>〜</span>
+          <input type="month" id="pTo" aria-label="終了月">
+        </div>
+      </div>
+      <p class="note" id="periodNote"></p>
+    </div>
+
     <h2>体重の推移</h2>
     <div class="sum">
       <svg class="chart" id="chart" viewBox="0 0 340 150" preserveAspectRatio="none" aria-label="体重と体脂肪率の推移"></svg>
@@ -146,7 +159,7 @@
       <p class="note" id="chartNote">記録がまだありません。</p>
     </div>
 
-    <h2>最近の記録</h2>
+    <h2>記録一覧</h2>
     <div class="sum scroll">
       <table>
         <thead><tr><th>日付</th><th>kcal</th><th>P(g)</th><th>F(g)</th><th>C(g)</th><th>体重</th><th>体脂肪</th><th>筋肉</th></tr></thead>
