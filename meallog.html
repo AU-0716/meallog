@@ -150,10 +150,12 @@ input::placeholder{color:var(--muted)}
 .calweeks:empty{display:none}
 .calweeks{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
 .calweeks .wkt{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px}
-.calweeks .wk{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11.5px;font-variant-numeric:tabular-nums}
+.calweeks .wk{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:11px;font-variant-numeric:tabular-nums}
 .calweeks .wkr{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.calweeks .wkk{color:var(--kcal);font-weight:700}
-.calweeks .wkp{color:var(--prot);font-weight:700;min-width:50px;text-align:right}
+.calweeks .wkk{color:var(--kcal);font-weight:700;min-width:50px;text-align:right}
+.calweeks .wkp{color:var(--prot);font-weight:700;min-width:36px;text-align:right}
+.calweeks .wkw{color:var(--accent);font-weight:700;min-width:40px;text-align:right}
+.calweeks .wkf{color:var(--fat);font-weight:700;min-width:40px;text-align:right}
 
 /* 集計 */
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
@@ -556,7 +558,7 @@ const isConfigured = !firebaseConfig.apiKey.startsWith('YOUR_');
 /* ===== 本体 ===== */
 
 /* ========== 状態 ========== */
-const APP_VERSION = '12/07 12:49';   // 書き出したときの日時が入ります
+const APP_VERSION = '12/07 12:53';   // 書き出したときの日時が入ります
 const LS_DATA = 'mealLog.data.v2';
 const LS_LOCAL = 'mealLog.localOnly';
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.5/';
@@ -1292,7 +1294,7 @@ function renderCalWeeks(y, mo, lead, last) {
   const ws = new Date(y, mo - 1, 1 - lead);
   while (ws <= monthEnd) {
     const we = new Date(ws); we.setDate(we.getDate() + 6);
-    let k = 0, p = 0, n = 0, first = null, lastd = null;
+    let k = 0, p = 0, n = 0, w = 0, wn = 0, f = 0, fn = 0, first = null, lastd = null;
     const c = new Date(ws);
     while (c <= we) {
       if (c.getMonth() === mo - 1) {
@@ -1300,10 +1302,12 @@ function renderCalWeeks(y, mo, lead, last) {
         lastd = new Date(c);
         const d = state.days[keyOf(c)];
         if (d && d.items && d.items.length) { const t = totals(d); k += t.k; p += t.p; n++; }
+        if (d && d.weight != null) { w += +d.weight; wn++; }
+        if (d && d.fat != null) { f += +d.fat; fn++; }
       }
       c.setDate(c.getDate() + 1);
     }
-    if (n) rows.push({ from: first, to: lastd, k, p, n });
+    if (n || wn || fn) rows.push({ from: first, to: lastd, k, p, n, w, wn, f, fn });
     ws.setDate(ws.getDate() + 7);
   }
   if (!rows.length) return;
@@ -1317,8 +1321,10 @@ function renderCalWeeks(y, mo, lead, last) {
     el.className = 'wk';
     el.innerHTML =
       `<div class="wkr">${fmtMD(w.from)}〜${fmtMD(w.to)}（${w.n}日）</div>` +
-      `<div class="wkk">${Math.round(w.k / w.n)}kcal</div>` +
-      `<div class="wkp">P${Math.round(w.p / w.n)}</div>`;
+      `<div class="wkk">${w.n ? Math.round(w.k / w.n) + 'kcal' : '—'}</div>` +
+      `<div class="wkp">${w.n ? 'P' + Math.round(w.p / w.n) : '—'}</div>` +
+      `<div class="wkw">${w.wn ? b2(w.w / w.wn) : '—'}</div>` +
+      `<div class="wkf">${w.fn ? (w.f / w.fn).toFixed(1) + '%' : '—'}</div>`;
     host.appendChild(el);
   });
 }
