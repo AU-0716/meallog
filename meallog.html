@@ -46,6 +46,11 @@ input[type=date]{border:none;background:transparent;color:var(--text);font:inher
 .tval{font-size:21px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 .tval small{font-size:12px;font-weight:600;color:var(--muted);margin-left:2px}
 .tk .tval{color:var(--kcal)} .tp .tval{color:var(--prot)}
+.tw .tval{color:var(--accent)} .tbf .tval{color:var(--fat)}
+.totals.tbody{margin-top:8px}
+.tbody .tcard{padding:6px 10px}
+.tbody .tval{font-size:17px}
+.tbody .tgoal{margin-top:1px}
 .bar{height:4px;background:var(--surface2);border-radius:3px;margin-top:6px;overflow:hidden}
 .bar>i{display:block;height:100%;width:0;border-radius:3px;transition:width .25s}
 .tk .bar>i{background:var(--kcal)} .tp .bar>i{background:var(--prot)}
@@ -232,18 +237,30 @@ svg.chart{width:100%;height:150px;display:block}
         <div class="tlabel">カロリー</div>
         <div class="tval" id="dayK">0<small>kcal</small></div>
         <div class="bar"><i id="barK"></i></div>
-        <div class="tgoal">目標 1500 kcal</div>
+        <div class="tgoal" id="goalKLabel">目標 1500 kcal</div>
       </div>
       <div class="tcard tp">
         <div class="tlabel">タンパク質</div>
         <div class="tval" id="dayP">0<small>g</small></div>
         <div class="bar"><i id="barP"></i></div>
-        <div class="tgoal">目標 100 g 以上</div>
+        <div class="tgoal" id="goalPLabel">目標 100 g 以上</div>
       </div>
     </div>
     <div class="macros">
       <span>脂質 <b class="f" id="dayF">0</b>g</span>
       <span>炭水化物 <b class="c" id="dayC">0</b>g</span>
+    </div>
+    <div class="totals tbody">
+      <div class="tcard tw">
+        <div class="tlabel">体重</div>
+        <div class="tval" id="dayW">—</div>
+        <div class="tgoal" id="goalWLabel">未記録</div>
+      </div>
+      <div class="tcard tbf">
+        <div class="tlabel">体脂肪率</div>
+        <div class="tval" id="dayBf">—</div>
+        <div class="tgoal" id="goalBfLabel">未記録</div>
+      </div>
     </div>
   </header>
 
@@ -359,7 +376,41 @@ svg.chart{width:100%;height:150px;display:block}
       </table>
     </div>
 
-    <p class="note"><button class="linkbtn" id="logout" hidden>ログアウト</button></p>
+  </section>
+
+  <!-- 設定タブ -->
+  <section class="page" id="pg-set">
+    <h2>目標</h2>
+    <div class="sum">
+      <div class="bodyrow">
+        <div class="f">
+          <label>カロリー <span class="u">kcal</span></label>
+          <input type="number" id="gKcal" inputmode="numeric" step="10" placeholder="1500">
+        </div>
+        <div class="f">
+          <label>タンパク質 <span class="u">g</span></label>
+          <input type="number" id="gProt" inputmode="numeric" step="1" placeholder="100">
+        </div>
+      </div>
+      <div class="bodyrow" style="margin-top:8px">
+        <div class="f">
+          <label>体重 <span class="u">kg</span></label>
+          <input type="number" id="gWeight" inputmode="decimal" step="0.01" placeholder="—">
+        </div>
+        <div class="f">
+          <label>体脂肪率 <span class="u">%</span></label>
+          <input type="number" id="gBf" inputmode="decimal" step="0.1" placeholder="—">
+        </div>
+      </div>
+      <p class="note">カロリーとタンパク質は、空にすると初期値（1500kcal・100g）を使います。体重と体脂肪率は空にすると目標なしになります。</p>
+    </div>
+
+    <h2>アカウント</h2>
+    <div class="sum">
+      <p class="note" id="setSync">—</p>
+      <button class="btn ghost" id="logout" hidden>ログアウト</button>
+    </div>
+
     <p class="note" id="verNote"></p>
   </section>
 </div>
@@ -367,6 +418,7 @@ svg.chart{width:100%;height:150px;display:block}
 <nav class="tabs">
   <button class="on" data-pg="log">記録</button>
   <button data-pg="sum">集計</button>
+  <button data-pg="set">設定</button>
 </nav>
 
 <!-- 追加シート -->
@@ -558,17 +610,28 @@ const isConfigured = !firebaseConfig.apiKey.startsWith('YOUR_');
 /* ===== 本体 ===== */
 
 /* ========== 状態 ========== */
-const APP_VERSION = '12/07 12:53';   // 書き出したときの日時が入ります
+const APP_VERSION = '12/07 13:02';   // 書き出したときの日時が入ります
 const LS_DATA = 'mealLog.data.v2';
 const LS_LOCAL = 'mealLog.localOnly';
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.5/';
 
-const state = { days: {}, custom: [], mysets: [] };
+const DEFAULT_GOAL = { kcal: GOAL.kcal, protein: GOAL.protein };
+const state = { days: {}, custom: [], mysets: [], settings: { ...DEFAULT_GOAL } };
+// いま使う目標値（未設定なら初期値）
+function goal() {
+  const g = state.settings || {};
+  return {
+    kcal: (+g.kcal > 0) ? +g.kcal : DEFAULT_GOAL.kcal,
+    protein: (+g.protein > 0) ? +g.protein : DEFAULT_GOAL.protein,
+    weight: (+g.weight > 0) ? +g.weight : null,
+    bodyfat: (+g.bodyfat > 0) ? +g.bodyfat : null
+  };
+}
 let cur = keyOf(new Date());
 let fb = null;            // Firebase（Firestore）への参照
-let unsubDays = null, unsubCustom = null, unsubMysets = null;
+let unsubDays = null, unsubCustom = null, unsubMysets = null, unsubSettings = null;
 const pendingDays = new Set();
-let pendingCustom = false, pendingMysets = false;
+let pendingCustom = false, pendingMysets = false, pendingSettings = false;
 const uploading = new Map();     // アップロード中のプレースホルダ
 const photoCache = new Map();    // 写真ID -> dataURL
 const photoLoading = new Set();  // 取得中の日付
@@ -664,6 +727,7 @@ function loadLocal() {
     if (o.days) { state.days = o.days; Object.keys(state.days).forEach(k => normDay(state.days[k])); }
     if (o.custom) state.custom = o.custom;
     if (o.mysets) state.mysets = o.mysets;
+    if (o.settings) state.settings = Object.assign({}, DEFAULT_GOAL, o.settings);
   } catch (e) { /* 壊れていたら無視 */ }
 }
 async function saveDay(k) {
@@ -696,6 +760,14 @@ async function saveMysets() {
     await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'mysets'), { list: state.mysets });
     pendingMysets = false;
   } catch (e) { pendingMysets = true; toast('セットを保存できませんでした'); }
+}
+async function saveSettings() {
+  saveLocal();
+  if (!fb) { pendingSettings = true; return; }
+  try {
+    await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'settings'), state.settings);
+    pendingSettings = false;
+  } catch (e) { pendingSettings = true; }
 }
 let noteTimer = null;
 function saveDayDebounced(k) {
@@ -808,8 +880,44 @@ function render() {
   const t = totals(dd);
   $('dayK').innerHTML = Math.round(t.k) + '<small>kcal</small>';
   $('dayP').innerHTML = r1(t.p) + '<small>g</small>';
-  $('barK').style.width = Math.min(100, t.k / GOAL.kcal * 100) + '%';
-  $('barP').style.width = Math.min(100, t.p / GOAL.protein * 100) + '%';
+  const g = goal();
+  $('barK').style.width = Math.min(100, t.k / g.kcal * 100) + '%';
+  $('barP').style.width = Math.min(100, t.p / g.protein * 100) + '%';
+
+  // カロリーは「あと○○」、超えたら「+○○ 超過」
+  const restK = g.kcal - t.k;
+  $('goalKLabel').textContent = `目標 ${g.kcal} ／ ` +
+    (restK >= 0 ? `あと ${Math.round(restK)} kcal` : `+${Math.round(-restK)} kcal 超過`);
+  // タンパク質は「以上」が目標なので、超えたら達成
+  const restP = g.protein - t.p;
+  $('goalPLabel').textContent = `目標 ${g.protein} ／ ` +
+    (restP > 0 ? `あと ${r1(restP)} g` : `達成 +${r1(-restP)} g`);
+
+  // 体重・体脂肪率
+  const showBody = (valEl, goalEl, val, target, unit, dec) => {
+    const el = $(valEl), gl = $(goalEl);
+    if (!el) return;
+    if (val == null) {
+      el.innerHTML = '—';
+      gl.textContent = target != null ? `目標 ${target.toFixed(dec)}${unit}` : '未記録';
+      return;
+    }
+    el.innerHTML = (+val).toFixed(dec) + `<small>${unit}</small>`;
+    if (target == null) { gl.textContent = '目標なし'; return; }
+    const rest = val - target;
+    gl.textContent = `目標 ${target.toFixed(dec)} ／ ` +
+      (rest > 0 ? `あと ${rest.toFixed(dec)}${unit}` : `達成 ${rest.toFixed(dec)}${unit}`);
+  };
+  showBody('dayW', 'goalWLabel', dd && dd.weight != null ? dd.weight : null, g.weight, 'kg', 2);
+  showBody('dayBf', 'goalBfLabel', dd && dd.fat != null ? dd.fat : null, g.bodyfat, '%', 1);
+
+  // 設定タブの入力欄
+  const fill = (id, key) => {
+    const el = $(id);
+    if (el && document.activeElement !== el) el.value = (+state.settings[key] > 0) ? state.settings[key] : '';
+  };
+  fill('gKcal', 'kcal'); fill('gProt', 'protein');
+  fill('gWeight', 'weight'); fill('gBf', 'bodyfat');
   $('dayF').textContent = r1(t.f);
   $('dayC').textContent = r1(t.c);
 
@@ -1680,6 +1788,9 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('on'), 1400);
 }
+function setSyncNote(msg) {
+  ['syncNote', 'setSync'].forEach(id => { const el = $(id); if (el) el.textContent = msg; });
+}
 function showPage(p) {
   document.querySelectorAll('section.page').forEach(s => s.classList.toggle('on', s.id === 'pg-' + p));
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.pg === p));
@@ -1708,7 +1819,7 @@ async function initFirebase() {
         orderBy: fsMod.orderBy, limit: fsMod.limit,
         getDocs: fsMod.getDocs, onSnapshot: fsMod.onSnapshot
       };
-      $('syncNote').textContent = `同期中（${user.email}）`;
+      setSyncNote(`同期中（${user.email}）`);
       flushPending();
       startSync();
     } else {
@@ -1716,9 +1827,10 @@ async function initFirebase() {
       if (unsubDays) { unsubDays(); unsubDays = null; }
       if (unsubCustom) { unsubCustom(); unsubCustom = null; }
       if (unsubMysets) { unsubMysets(); unsubMysets = null; }
+      if (unsubSettings) { unsubSettings(); unsubSettings = null; }
       if (localStorage.getItem(LS_LOCAL) === '1') {
         $('login').hidden = true;
-        $('syncNote').textContent = 'この端末だけに保存しています。';
+        setSyncNote('この端末だけに保存しています。');
       } else {
         $('login').hidden = false;
       }
@@ -1743,6 +1855,7 @@ function flushPending() {
   [...pendingDays].forEach(k => saveDay(k));
   if (pendingCustom) saveCustom();
   if (pendingMysets) saveMysets();
+  if (pendingSettings) saveSettings();
 }
 function startSync() {
   const daysCol = fb.collection(fb.db, 'users', fb.uid, 'days');
@@ -1769,6 +1882,11 @@ function startSync() {
     if (v && Array.isArray(v.list)) { state.custom = v.list; saveLocal(); }
   }, () => {});
 
+  unsubSettings = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'settings'), docSnap => {
+    const v = docSnap.data();
+    if (v) { state.settings = Object.assign({}, DEFAULT_GOAL, v); saveLocal(); render(); }
+  }, () => {});
+
   unsubMysets = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'mysets'), docSnap => {
     const v = docSnap.data();
     if (v && Array.isArray(v.list)) { state.mysets = v.list; saveLocal(); renderSlots(); }
@@ -1778,6 +1896,15 @@ function startSync() {
 /* ========== イベント ========== */
 $('prev').addEventListener('click', () => { const d = parseKey(cur); d.setDate(d.getDate() - 1); cur = keyOf(d); render(); });
 $('next').addEventListener('click', () => { const d = parseKey(cur); d.setDate(d.getDate() + 1); cur = keyOf(d); render(); });
+function goalChange(key, el) {
+  const v = parseFloat(el.value);
+  state.settings[key] = (isFinite(v) && v > 0) ? v : null;
+  saveSettings(); render();
+}
+$('gKcal').addEventListener('change', e => goalChange('kcal', e.target));
+$('gProt').addEventListener('change', e => goalChange('protein', e.target));
+$('gWeight').addEventListener('change', e => goalChange('weight', e.target));
+$('gBf').addEventListener('change', e => goalChange('bodyfat', e.target));
 $('pFrom').addEventListener('change', e => { period.from = e.target.value; renderSummary(); });
 $('pTo').addEventListener('change', e => { period.to = e.target.value; renderSummary(); });
 $('calPrev').addEventListener('click', () => shiftMonth(-1));
@@ -1820,7 +1947,7 @@ document.querySelectorAll('nav.tabs button').forEach(b => {
 $('lgSkip').addEventListener('click', () => {
   localStorage.setItem(LS_LOCAL, '1');
   $('login').hidden = true;
-  $('syncNote').textContent = 'この端末だけに保存しています。';
+  setSyncNote('この端末だけに保存しています。');
 });
 
 /* ========== 起動 ========== */
@@ -1835,11 +1962,11 @@ if (isConfigured) {
   initFirebase().catch(err => {
     console.error(err);
     $('login').hidden = true;
-    $('syncNote').textContent = 'Firebaseに接続できません。この端末に保存しています。';
+    setSyncNote('Firebaseに接続できません。この端末に保存しています。');
   });
 } else {
   $('login').hidden = true;
-  $('syncNote').textContent = 'オフラインモード（js/firebase-config.js を設定すると同期されます）。';
+  setSyncNote('オフラインモード（この端末だけに保存されます）。');
 }
 
 // 古いキャッシュが残っていると前のバージョンが表示されるので解除する
