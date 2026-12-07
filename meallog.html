@@ -72,11 +72,10 @@ h2{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:18px 0 7px;font
 .row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .row .n{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .iname{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .imac{flex:0 0 auto;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .imac{flex:0 0 auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.imac span{font-size:inherit;font-weight:inherit;min-width:0}
 .imac .kc{color:var(--kcal)}
 .imac .p{color:var(--prot)}
-.row .k{color:var(--kcal);font-size:13px;font-variant-numeric:tabular-nums}
-.row .p{color:var(--prot);font-size:13px;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
 .row .del{background:none;border:none;color:var(--muted);font-size:17px;cursor:pointer;padding:0 2px;line-height:1}
 .slotact{display:flex;flex-wrap:wrap;gap:6px;padding:9px 12px}
 .slotempty{padding:10px 12px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
@@ -145,6 +144,14 @@ input::placeholder{color:var(--muted)}
 .prange{display:flex;align-items:center;gap:8px;margin-top:10px}
 .prange input{flex:1;min-width:0;font-size:13px;padding:8px}
 .prange span{color:var(--muted);font-size:13px}
+
+.calweeks:empty{display:none}
+.calweeks{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+.calweeks .wkt{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.calweeks .wk{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11.5px;font-variant-numeric:tabular-nums}
+.calweeks .wkr{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calweeks .wkk{color:var(--kcal);font-weight:700}
+.calweeks .wkp{color:var(--prot);font-weight:700;min-width:50px;text-align:right}
 
 /* 集計 */
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
@@ -272,6 +279,7 @@ svg.chart{width:100%;height:150px;display:block}
       <div class="calwd"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span><span class="sun">日</span></div>
       <div class="calgrid" id="calGrid"></div>
       <p class="note" id="calNote"></p>
+      <div class="calweeks" id="calWeeks"></div>
     </div>
 
     <h2>今週（月〜日）</h2>
@@ -1263,6 +1271,49 @@ function renderCalendar() {
   $('calNote').textContent = sn
     ? `記録 ${sn} 日 ／ 1日平均 ${Math.round(sk / sn)}kcal・P${Math.round(sp / sn)} ／ 月合計 ${Math.round(sk)}kcal・P${Math.round(sp)}`
     : 'この月の記録はまだありません。';
+
+  renderCalWeeks(y, mo, lead, last);
+}
+
+// カレンダーの各行（月〜日）ごとの1日平均
+function renderCalWeeks(y, mo, lead, last) {
+  const host = $('calWeeks');
+  if (!host) return;
+  host.innerHTML = '';
+  const monthEnd = new Date(y, mo - 1, last);
+  const rows = [];
+  const ws = new Date(y, mo - 1, 1 - lead);
+  while (ws <= monthEnd) {
+    const we = new Date(ws); we.setDate(we.getDate() + 6);
+    let k = 0, p = 0, n = 0, first = null, lastd = null;
+    const c = new Date(ws);
+    while (c <= we) {
+      if (c.getMonth() === mo - 1) {
+        if (!first) first = new Date(c);
+        lastd = new Date(c);
+        const d = state.days[keyOf(c)];
+        if (d && d.items && d.items.length) { const t = totals(d); k += t.k; p += t.p; n++; }
+      }
+      c.setDate(c.getDate() + 1);
+    }
+    if (n) rows.push({ from: first, to: lastd, k, p, n });
+    ws.setDate(ws.getDate() + 7);
+  }
+  if (!rows.length) return;
+
+  const title = document.createElement('div');
+  title.className = 'wkt';
+  title.textContent = '週ごとの1日平均';
+  host.appendChild(title);
+  rows.forEach(w => {
+    const el = document.createElement('div');
+    el.className = 'wk';
+    el.innerHTML =
+      `<div class="wkr">${fmtMD(w.from)}〜${fmtMD(w.to)}（${w.n}日）</div>` +
+      `<div class="wkk">${Math.round(w.k / w.n)}kcal</div>` +
+      `<div class="wkp">P${Math.round(w.p / w.n)}</div>`;
+    host.appendChild(el);
+  });
 }
 // 月を動かす（同じ日付を保ち、無ければ月末に寄せる）
 function shiftMonth(diff) {
