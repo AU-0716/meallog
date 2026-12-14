@@ -106,6 +106,8 @@ h2{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:18px 0 7px;font
 .chip.key{border-color:var(--accent);color:var(--accent);background:transparent}
 .chip.key span{color:var(--accent);opacity:.75}
 .chip.add{border-style:dashed;color:var(--muted);background:transparent}
+.chips .chipsection{flex:0 0 100%;font-size:11px;color:var(--muted);font-weight:700;margin:4px 0 0}
+.chips .chipsection:first-child{margin-top:0}
 
 .btn{width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px}
 .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -610,13 +612,13 @@ const isConfigured = !firebaseConfig.apiKey.startsWith('YOUR_');
 /* ===== 本体 ===== */
 
 /* ========== 状態 ========== */
-const APP_VERSION = '12/07 13:02';   // 書き出したときの日時が入ります
+const APP_VERSION = '12/13 17:29';   // 書き出したときの日時が入ります
 const LS_DATA = 'mealLog.data.v2';
 const LS_LOCAL = 'mealLog.localOnly';
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.5/';
 
 const DEFAULT_GOAL = { kcal: GOAL.kcal, protein: GOAL.protein };
-const state = { days: {}, custom: [], mysets: [], settings: { ...DEFAULT_GOAL } };
+const state = { days: {}, custom: [], mysets: [], recent: [], settings: { ...DEFAULT_GOAL } };
 // いま使う目標値（未設定なら初期値）
 function goal() {
   const g = state.settings || {};
@@ -629,9 +631,9 @@ function goal() {
 }
 let cur = keyOf(new Date());
 let fb = null;            // Firebase（Firestore）への参照
-let unsubDays = null, unsubCustom = null, unsubMysets = null, unsubSettings = null;
+let unsubDays = null, unsubCustom = null, unsubMysets = null, unsubSettings = null, unsubRecent = null;
 const pendingDays = new Set();
-let pendingCustom = false, pendingMysets = false, pendingSettings = false;
+let pendingCustom = false, pendingMysets = false, pendingSettings = false, pendingRecent = false;
 const uploading = new Map();     // アップロード中のプレースホルダ
 const photoCache = new Map();    // 写真ID -> dataURL
 const photoLoading = new Set();  // 取得中の日付
@@ -728,6 +730,7 @@ function loadLocal() {
     if (o.custom) state.custom = o.custom;
     if (o.mysets) state.mysets = o.mysets;
     if (o.settings) state.settings = Object.assign({}, DEFAULT_GOAL, o.settings);
+    if (Array.isArray(o.recent)) state.recent = o.recent;
   } catch (e) { /* 壊れていたら無視 */ }
 }
 async function saveDay(k) {
@@ -760,6 +763,20 @@ async function saveMysets() {
     await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'mysets'), { list: state.mysets });
     pendingMysets = false;
   } catch (e) { pendingMysets = true; toast('セットを保存できませんでした'); }
+}
+// 追加シートで選んだ食品を先頭に覚えておく
+function pushRecent(name) {
+  if (!name) return;
+  state.recent = [name].concat((state.recent || []).filter(n => n !== name)).slice(0, 20);
+  saveRecent();
+}
+async function saveRecent() {
+  saveLocal();
+  if (!fb) { pendingRecent = true; return; }
+  try {
+    await fb.setDoc(fb.doc(fb.db, 'users', fb.uid, 'config', 'recent'), { list: state.recent });
+    pendingRecent = false;
+  } catch (e) { pendingRecent = true; }
 }
 async function saveSettings() {
   saveLocal();
@@ -1670,21 +1687,51 @@ function closeSheet() { $('sheet').hidden = true; }
 function renderSheetList(q) {
   const host = $('sheetList'); host.innerHTML = '';
   const query = q.trim().toLowerCase();
-  const push = (name, k, p, fat, carb, onDel) => {
+
+  const entries = [];
+  const add = (name, k, p, fat, carb, onDel) => {
     if (query && !name.toLowerCase().includes(query)) return;
-    const sub = `${Math.round(k * sheetQty)}kcal P${r1(p * sheetQty)} F${r1((fat || 0) * sheetQty)} C${r1((carb || 0) * sheetQty)}`;
-    const b = chip(name, sub, '', () => {
-      addOne(name, k, p, sheetSlot.id, sheetQty, fat, carb); closeSheet();
-    });
-    if (onDel) b.addEventListener('contextmenu', e => { e.preventDefault(); onDel(); });
-    host.appendChild(b);
+    entries.push({ name, k, p, fat, carb, onDel });
   };
-  FOOD_ORDER.forEach(id => { const f = FOODS[id]; push(f.n, f.k, f.p, f.f, f.c); });
-  state.custom.forEach((c, i) => push(c.n, c.k, c.p, c.f, c.c, () => {
+  FOOD_ORDER.forEach(id => { const f = FOODS[id]; add(f.n, f.k, f.p, f.f, f.c); });
+  state.custom.forEach((c, i) => add(c.n, c.k, c.p, c.f, c.c, () => {
     if (confirm(`「${c.n}」を登録から削除しますか？`)) {
       state.custom.splice(i, 1); saveCustom(); renderSheetList($('sheetSearch').value);
     }
   }));
+
+  // 最近使ったものを前に出す（使った順）
+  const recent = state.recent || [];
+  const rank = n => { const i = recent.indexOf(n); return i < 0 ? Infinity : i; };
+  const used = entries.filter(e => rank(e.name) !== Infinity).sort((a, b) => rank(a.name) - rank(b.name));
+  const rest = entries.filter(e => rank(e.name) === Infinity);
+
+  const label = text => {
+    const el = document.createElement('div');
+    el.className = 'chipsection';
+    el.textContent = text;
+    host.appendChild(el);
+  };
+  const draw = e => {
+    const sub = `${Math.round(e.k * sheetQty)}kcal P${r1(e.p * sheetQty)} F${r1((e.fat || 0) * sheetQty)} C${r1((e.carb || 0) * sheetQty)}`;
+    const b = chip(e.name, sub, '', () => {
+      pushRecent(e.name);
+      addOne(e.name, e.k, e.p, sheetSlot.id, sheetQty, e.fat, e.carb);
+      closeSheet();
+    });
+    if (e.onDel) b.addEventListener('contextmenu', ev => { ev.preventDefault(); e.onDel(); });
+    host.appendChild(b);
+  };
+
+  if (used.length && rest.length) {
+    label('最近使った');
+    used.forEach(draw);
+    label('すべて');
+    rest.forEach(draw);
+  } else {
+    used.forEach(draw);
+    rest.forEach(draw);
+  }
 }
 
 /* ========== 写真 ========== */
@@ -1828,6 +1875,7 @@ async function initFirebase() {
       if (unsubCustom) { unsubCustom(); unsubCustom = null; }
       if (unsubMysets) { unsubMysets(); unsubMysets = null; }
       if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+      if (unsubRecent) { unsubRecent(); unsubRecent = null; }
       if (localStorage.getItem(LS_LOCAL) === '1') {
         $('login').hidden = true;
         setSyncNote('この端末だけに保存しています。');
@@ -1856,6 +1904,7 @@ function flushPending() {
   if (pendingCustom) saveCustom();
   if (pendingMysets) saveMysets();
   if (pendingSettings) saveSettings();
+  if (pendingRecent) saveRecent();
 }
 function startSync() {
   const daysCol = fb.collection(fb.db, 'users', fb.uid, 'days');
@@ -1880,6 +1929,11 @@ function startSync() {
   unsubCustom = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'custom'), docSnap => {
     const v = docSnap.data();
     if (v && Array.isArray(v.list)) { state.custom = v.list; saveLocal(); }
+  }, () => {});
+
+  unsubRecent = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'recent'), docSnap => {
+    const v = docSnap.data();
+    if (v && Array.isArray(v.list)) { state.recent = v.list; saveLocal(); }
   }, () => {});
 
   unsubSettings = fb.onSnapshot(fb.doc(fb.db, 'users', fb.uid, 'config', 'settings'), docSnap => {
@@ -1921,7 +1975,7 @@ $('cAdd').addEventListener('click', () => {
   let p = parseFloat($('cP').value); if (isNaN(p)) p = 0;
   let f = parseFloat($('cF').value); if (isNaN(f)) f = 0;
   let c = parseFloat($('cC').value); if (isNaN(c)) c = 0;
-  if ($('cSave').checked) { state.custom.push({ n, k, p, f, c }); saveCustom(); }
+  if ($('cSave').checked) { state.custom.push({ n, k, p, f, c }); saveCustom(); pushRecent(n); }
   addOne(n, k, p, sheetSlot.id, 1, f, c);
   closeSheet();
 });
