@@ -82,6 +82,7 @@ h2{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:18px 0 7px;font
 .imac .kc{color:var(--kcal)}
 .imac .p{color:var(--prot)}
 .row .del{background:none;border:none;color:var(--muted);font-size:17px;cursor:pointer;padding:0 2px;line-height:1}
+.row .edit{font-size:14px;color:var(--accent)}
 .slotact{display:flex;flex-wrap:wrap;gap:6px;padding:9px 12px}
 .slotempty{padding:10px 12px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
 
@@ -112,6 +113,18 @@ h2{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:18px 0 7px;font
 .btn{width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px}
 .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
 .linkbtn{background:none;border:none;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:0}
+
+/* 分量の変更 */
+.qform{padding:12px 12px 0}
+.qlab{font-size:11px;color:var(--muted);font-weight:700}
+.qform .qlab{margin-bottom:7px}
+.qrow{display:flex;align-items:center;gap:8px}
+.qrow .qin{flex:1;min-width:0;text-align:center;font-size:22px;font-weight:700;padding:8px;font-variant-numeric:tabular-nums}
+.qstep{flex:0 0 auto;width:62px;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.qstep:active{opacity:.6}
+.qprev{margin:9px 0 0;font-size:12.5px}
+.qprev b{color:var(--kcal);font-size:14px}
+.btn.qsave{margin-top:10px}
 
 /* 入力 */
 .form{padding:10px 12px 12px;border-top:1px solid var(--line)}
@@ -490,6 +503,8 @@ const FOODS = {
   mune:    { n: '皮なし鶏むね肉 100g',          k: 105, p: 23.3, f: 1.9,  c: 0.1 },
   buta:    { n: '豚バラ 40g',                   k: 146, p: 5.8,  f: 13.9, c: 0.1 },
   saba75:  { n: '真鯖の切り身 75g',             k: 158, p: 15.5, f: 12.6, c: 0.2 },
+  saba60:  { n: '真鯖の切り身 60g',             k: 126, p: 12.4, f: 10.1, c: 0.2 },
+  ginzake: { n: '銀鮭 80g',                     k: 150, p: 15.7, f: 10.2, c: 0.2 },
   saba:    { n: 'サバ水煮缶 1缶',               k: 250, p: 30,   f: 15,   c: 0.5 },
   tuna:    { n: 'シーチキン 1缶70g(液汁込み)',   k: 49,  p: 11.6, f: 0.2,  c: 0.1 },
   ebi:     { n: 'むきエビ 3尾(約30g)',          k: 25,  p: 6,    f: 0.1,  c: 0.1 },
@@ -521,6 +536,7 @@ const FOODS = {
 
   // 油・調味料
   olive:   { n: 'オリーブ油 8g',                k: 72,  p: 0,    f: 8.0,  c: 0 },
+  olive3:  { n: 'オリーブ油 3g',                k: 27,  p: 0,    f: 3.0,  c: 0 },
   mayo:    { n: 'マヨネーズ 小さじ1(約5g)',     k: 33,  p: 0.1,  f: 3.7,  c: 0.2 },
 
   // サプリ・その他
@@ -539,11 +555,11 @@ const FOODS = {
 // 単品リストの並び順
 const FOOD_ORDER = [
   'rice','rice50','oat25','oat30','sweet','genmai',
-  'mune','momo','buta','saba75','saba','tuna','ebi','egg','tamago',
+  'mune','momo','buta','ginzake','saba75','saba60','saba','tuna','ebi','egg','tamago',
   'natto','tofu1p','tofu100','tofu150','kinu150',
   'moyashi','shimeji','broc','veg','miso',
   'kiwi','gf','fruit','nat','yog','milk','soy',
-  'olive','mayo',
+  'olive','olive3','mayo',
   'pro','winzone','savas','haleoI','haleoV','bcaa','cre','choco','cookie','lunch'
 ];
 
@@ -553,11 +569,21 @@ const FOOD_ORDER = [
 // 1日分まとめて入るセット（朝・昼・夕・寝る前）
 const DAY_SETS = [
   {
-    name: 'ジム前日（月・木）',
+    name: 'ジム前日1（月・木）',
     slots: {
       breakfast: ['pro', 'oat25', 'nat', 'kiwi', 'egg'],
       lunch:     [['mune', 0.8], 'egg', 'oat30', ['broc', 0.3], 'shimeji', 'olive'],
       dinner:    ['tuna', 'natto', 'rice', 'shimeji'],
+      night:     ['pro']
+    }
+  },
+  {
+    name: 'ジム前日2',
+    slots: {
+      breakfast: ['ginzake', 'rice', 'egg', 'natto'],
+      lunch:     ['mune', 'egg', 'rice', ['broc', 0.3], 'shimeji', 'olive3'],
+      snack:     ['rice50'],
+      dinner:    ['saba60', 'tofu1p', 'shimeji'],
       night:     ['pro']
     }
   },
@@ -584,14 +610,22 @@ const DAY_SETS = [
 
 // 区分ごとのセット
 const SETS = [
-  { slot: 'breakfast', name: '朝食',                items: ['pro','oat25','nat','kiwi','egg'] },
-  { slot: 'lunch',     name: '昼 雑炊（前日・なし）', items: [['mune',0.8],'egg','oat30',['broc',0.3],'shimeji','olive'] },
-  { slot: 'lunch',     name: '昼 雑炊（ジム当日）',   items: [['mune',0.8],'egg','rice',['broc',0.3],'shimeji','olive'] },
-  { slot: 'snack',     name: '間食 ジム2時間前',     items: ['rice50'] },
-  { slot: 'dinner',    name: '夕 ジム前日',          items: ['tuna','natto','rice','shimeji'] },
-  { slot: 'dinner',    name: '夕 ジム当日',          items: ['saba75','tofu1p','shimeji'] },
-  { slot: 'dinner',    name: '夕 ジムなし',          items: [['mune',0.8],'tofu1p','shimeji'] },
-  { slot: 'night',     name: '寝る前 プロテイン',    items: ['pro'] }
+  // 朝
+  { slot: 'breakfast', name: '朝食',                 items: ['pro','oat25','nat','kiwi','egg'] },
+  { slot: 'breakfast', name: '朝 鮭＋卵かけご飯',     items: ['ginzake','rice','egg','natto'] },
+  // 昼
+  { slot: 'lunch',     name: '昼 雑炊（前日1・なし）', items: [['mune',0.8],'egg','oat30',['broc',0.3],'shimeji','olive'] },
+  { slot: 'lunch',     name: '昼 雑炊（前日2）',      items: ['mune','egg','rice',['broc',0.3],'shimeji','olive3'] },
+  { slot: 'lunch',     name: '昼 雑炊（ジム当日）',    items: [['mune',0.8],'egg','rice',['broc',0.3],'shimeji','olive'] },
+  // 間食
+  { slot: 'snack',     name: '間食 ジム2時間前',      items: ['rice50'] },
+  // 夕
+  { slot: 'dinner',    name: '夕 前日1',             items: ['tuna','natto','rice','shimeji'] },
+  { slot: 'dinner',    name: '夕 前日2',             items: ['saba60','tofu1p','shimeji'] },
+  { slot: 'dinner',    name: '夕 ジム当日',           items: ['saba75','tofu1p','shimeji'] },
+  { slot: 'dinner',    name: '夕 ジムなし',           items: [['mune',0.8],'tofu1p','shimeji'] },
+  // 寝る前
+  { slot: 'night',     name: '寝る前 プロテイン',     items: ['pro'] }
 ];
 
 // 夕食メニュー（空）
@@ -612,7 +646,7 @@ const isConfigured = !firebaseConfig.apiKey.startsWith('YOUR_');
 /* ===== 本体 ===== */
 
 /* ========== 状態 ========== */
-const APP_VERSION = '12/13 17:29';   // 書き出したときの日時が入ります
+const APP_VERSION = '12/14 22:08';   // 書き出したときの日時が入ります
 const LS_DATA = 'mealLog.data.v2';
 const LS_LOCAL = 'mealLog.localOnly';
 const CDN = 'https://www.gstatic.com/firebasejs/10.12.5/';
@@ -1133,9 +1167,13 @@ function renderSlots() {
           el.title = 'タップで分量を変更';
           el.addEventListener('click', () => openQtySheet(it));
         });
+        const ed = document.createElement('button');
+        ed.className = 'del edit'; ed.textContent = '✎'; ed.title = '分量を変える';
+        ed.setAttribute('aria-label', '分量を変える');
+        ed.addEventListener('click', () => openQtySheet(it));
         const b = document.createElement('button'); b.className = 'del'; b.textContent = '×'; b.setAttribute('aria-label', '削除');
         b.addEventListener('click', () => { removeItem(it.id); });
-        row.append(n, mac, b);
+        row.append(n, mac, ed, b);
         card.appendChild(row);
       });
     }
@@ -1622,25 +1660,61 @@ function setItemQty(itemId, q) {
 }
 // 分量を選ぶ小さいシート
 function openQtySheet(it) {
+  const bf = +it.bf || 0, bc = +it.bc || 0;
   const wrap = document.createElement('div');
   wrap.className = 'sheet';
   wrap.innerHTML = '<div class="sheetbg"></div><div class="sheetbody">' +
     '<div class="sheethead"><strong></strong><button class="linkbtn">閉じる</button></div>' +
-    '<div class="chips" style="padding:12px"></div>' +
-    '<p class="note" style="padding:0 12px 14px">元の分量：' +
-    Math.round(it.bk) + 'kcal ／ P' + r1(it.bp) + ' F' + r1(it.bf || 0) + ' C' + r1(it.bc || 0) + '</p></div>';
-  wrap.querySelector('strong').textContent = it.n + ' の分量';
+    '<div class="qform">' +
+      '<div class="qlab">分量（元の量の何倍か）</div>' +
+      '<div class="qrow">' +
+        '<button class="qstep" data-d="-0.1" type="button">−0.1</button>' +
+        '<input class="qin" type="number" inputmode="decimal" step="0.05" min="0.01">' +
+        '<button class="qstep" data-d="0.1" type="button">＋0.1</button>' +
+      '</div>' +
+      '<p class="note qprev"></p>' +
+      '<button class="btn qsave" type="button">この分量にする</button>' +
+    '</div>' +
+    '<div class="qlab" style="padding:14px 12px 0">よく使う分量</div>' +
+    '<div class="chips" style="padding:8px 12px 12px"></div>' +
+    '<p class="note" style="padding:0 12px 16px">元の分量（×1）：' +
+    Math.round(it.bk) + 'kcal ／ P' + r1(it.bp) + ' F' + r1(bf) + ' C' + r1(bc) + '</p></div>';
+  wrap.querySelector('strong').textContent = it.n;
   const close = () => wrap.remove();
   wrap.querySelector('.sheetbg').addEventListener('click', close);
   wrap.querySelector('.linkbtn').addEventListener('click', close);
+
+  // 自由入力
+  const input = wrap.querySelector('.qin');
+  const prev = wrap.querySelector('.qprev');
+  const clamp = v => Math.min(20, Math.max(0.01, Math.round(v * 100) / 100));
+  const current = () => clamp(parseFloat(input.value) || 0);
+  const preview = () => {
+    const v = current();
+    prev.innerHTML = `×${v} → <b>${Math.round(it.bk * v)}kcal</b> P${r1(it.bp * v)} F${r1(bf * v)} C${r1(bc * v)}`;
+  };
+  input.value = r1((it.q || 1) * 100) / 100;
+  preview();
+  input.addEventListener('input', preview);
+  wrap.querySelectorAll('.qstep').forEach(btn => btn.addEventListener('click', () => {
+    input.value = clamp(current() + parseFloat(btn.dataset.d));
+    preview();
+  }));
+  wrap.querySelector('.qsave').addEventListener('click', () => {
+    setItemQty(it.id, current());
+    close();
+  });
+
+  // よく使う分量
   const box = wrap.querySelector('.chips');
   PORTIONS.forEach(([v, label]) => {
-    const b = chip(label, `${Math.round(it.bk * v)}kcal P${r1(it.bp * v)} F${r1((it.bf || 0) * v)} C${r1((it.bc || 0) * v)}`,
+    const b = chip(label, `${Math.round(it.bk * v)}kcal P${r1(it.bp * v)} F${r1(bf * v)} C${r1(bc * v)}`,
       Math.abs((it.q || 1) - v) < 0.001 ? 'key' : '',
       () => { setItemQty(it.id, v); close(); });
     box.appendChild(b);
   });
   document.body.appendChild(wrap);
+  setTimeout(() => { input.focus(); input.select(); }, 60);
 }
 function removeItem(itemId) {
   const d = day(cur);
